@@ -295,7 +295,7 @@ import { useScaledData, useRegionData } from '../composables/useRegionData'
 import { useDashboardApi } from '../composables/useDashboardApi'
 
 const { reportData, fillRateData, entityData, fetchDetailList } = useScaledData()
-const { selectedRegion, scaleVersion } = useRegionData()
+const { selectedRegion, scaleVersion, regionLevel } = useRegionData()
 const { regionDataLoading, globalDataLoading, autonomousFillCount, simplifyFillCount } = useDashboardApi()
 
 const dpr = window.devicePixelRatio || 1
@@ -537,11 +537,20 @@ const renderAutoCharts = () => {
 
 /** 切页签时容器会随 v-if 销毁重建，旧实例必须先释放再重建 */
 watch([reportTab, autoTab], () => {
+  // 国家报表分布图同样在 v-if 里：不释放旧实例、切回来不重新 init，图表会一直空白
+  distributionChart?.dispose()
+  distributionChart = null
   autoBarChart?.dispose()
   autoBarChart = null
   autoDonutChart?.dispose()
   autoDonutChart = null
-  nextTick(() => renderAutoCharts())
+  nextTick(() => {
+    if (reportTab.value === 'national') {
+      initDistribution()
+      distributionChart?.resize()
+    }
+    renderAutoCharts()
+  })
 })
 
 watch([autonomousFillCount, simplifyFillCount], () => nextTick(() => renderAutoCharts()), { deep: true })
@@ -726,9 +735,9 @@ const radarMetrics = computed(() => {
     { key: 'village', label: '村社（嘎查）填报率', shortName: '村社', value: fillRateData.value.village }
   ]
 
-  // 区划层级决定展示条数：自治区 5 条 / 盟市 4 条（去掉自治区级）/ 旗县区 3 条（再去掉盟市级）
-  if (selectedRegion.value.length <= 1) return allMetrics
-  if (selectedRegion.value.length === 2) return allMetrics.slice(1)
+  // 行政层级决定展示条数：自治区 5 条 / 盟市 4 条（去掉自治区级）/ 旗县区 3 条（再去掉盟市级）
+  if (regionLevel.value <= 1) return allMetrics
+  if (regionLevel.value === 2) return allMetrics.slice(1)
   return allMetrics.slice(2)
 })
 
@@ -1222,6 +1231,8 @@ const resizeAll = () => {
 // 接口数据回填后刷新图表
 watch(reportData, () => nextTick(() => updateDistribution()), { deep: true })
 watch(fillRateData, () => nextTick(() => updateRadar()), { deep: true })
+// 行政层级变化后立即刷新雷达轴标签
+watch(regionLevel, () => nextTick(() => updateRadar()))
 watch(entityData, () => nextTick(() => {
   updateEntityTrend()
   updateWordCloud()

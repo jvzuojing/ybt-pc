@@ -154,7 +154,7 @@ import { useScaledData, useRegionData, type DeptRow } from '../composables/useRe
 import { useDashboardApi } from '../composables/useDashboardApi'
 
 const { userOverview, userTrendData, deptTopList, userLevelData, fetchDeptUserPage } = useScaledData()
-const { selectedRegion, scaleVersion } = useRegionData()
+const { selectedRegion, scaleVersion, regionLevel } = useRegionData()
 const { regionDataLoading } = useDashboardApi()
 
 const dpr = window.devicePixelRatio || 1
@@ -261,6 +261,9 @@ watch(selectedRegion, () => {
   })
 }, { deep: true })
 
+// 行政层级变化（或区划树异步加载完成）后立即刷新层级环图
+watch(regionLevel, () => nextTick(() => updateCountyRing()))
+
 watch(scaleVersion, () => {
   resizeAll()
 })
@@ -274,14 +277,15 @@ const initCountyRing = () => {
 // 层级分段（自治区级=3段，盟市级=2段，旗县区级=1段）
 const levelSegments = computed(() => {
   const lvl = userLevelData.value
-  const depth = selectedRegion.value.length
-  if (depth <= 1) {
+  // 用实际行政层级判断，而非级联路径长度
+  const level = regionLevel.value
+  if (level <= 1) {
     return [
       { value: lvl.autonomous, name: '自治区级', itemStyle: { color: '#409eff' } },
       { value: lvl.city, name: '盟市级', itemStyle: { color: '#40e0ff' } },
       { value: lvl.county, name: '旗县区级', itemStyle: { color: '#5dd39e' } }
     ]
-  } else if (depth === 2) {
+  } else if (level === 2) {
     return [
       { value: lvl.city, name: '盟市级', itemStyle: { color: '#40e0ff' } },
       { value: lvl.county, name: '旗县区级', itemStyle: { color: '#5dd39e' } }

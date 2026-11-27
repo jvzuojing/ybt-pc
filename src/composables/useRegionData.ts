@@ -20,7 +20,7 @@ import {
 } from '../mock/data'
 import { apiConfig } from '../config/api'
 import { useDashboardApi } from './useDashboardApi'
-import type { BasicDataCategoryCount, BasicDataItem } from '../types/api'
+import type { BasicDataCategoryCount, BasicDataItem, RegionNode } from '../types/api'
 
 /* ------------------------------------------------------------------ *
  * 常量 / 工具
@@ -484,17 +484,44 @@ export interface TaskRow {
  * 区划
  * ------------------------------------------------------------------ */
 
+/** 接口 grade：自治区=2、盟市=3、旗县区=4；转成组件用的层级 1/2/3 */
+const GRADE_LEVEL_MAP: Record<number, number> = { 2: 1, 3: 2, 4: 3 }
+
+function findRegionNode(nodes: RegionNode[] | undefined, code: string): RegionNode | null {
+  if (!nodes || !code) return null
+  for (const node of nodes) {
+    if (node.regionCode === code) return node
+    const hit = findRegionNode(node.childrens, code)
+    if (hit) return hit
+  }
+  return null
+}
+
 export function useRegionData() {
   const selectedRegion = inject<Ref<string[]>>('selectedRegion', ref([]))
   const scaleVersion = inject<Ref<number>>('scaleVersion', ref(0))
+  const api = useDashboardApi()
 
   const scale = computed(() => scaleFromRegion(selectedRegion.value))
   const regionKey = computed(() => selectedRegion.value.join('-'))
-  const regionDepth = computed(() => Math.min(3, Math.max(1, selectedRegion.value.length)))
   /** 当前选中区划代码（区划树节点的 regionCode） */
   const regionCode = computed(() => selectedRegion.value[selectedRegion.value.length - 1] ?? '')
+  /**
+   * 当前行政层级：1=自治区、2=盟市、3=旗县区。
+   * 不能按级联路径长度判断：登录用户是盟市级时，接口树根就是盟市，选中它时路径长度只有 1。
+   */
+  const regionLevel = computed(() => {
+    const root = api.regionRoot.value
+    const node = findRegionNode(root ? [root] : [], regionCode.value)
+    const grade = Number(node?.grade ?? node?.gdrade)
+    const level = GRADE_LEVEL_MAP[grade]
+    if (level) return level
+    // mock 模式 / 树未加载时按路径长度回退
+    return Math.min(3, Math.max(1, selectedRegion.value.length))
+  })
+  const regionDepth = computed(() => regionLevel.value)
 
-  return { selectedRegion, scaleVersion, scale, regionKey, regionDepth, regionCode }
+  return { selectedRegion, scaleVersion, scale, regionKey, regionDepth, regionCode, regionLevel }
 }
 
 /* ------------------------------------------------------------------ *
