@@ -731,11 +731,10 @@ const radarMetrics = computed(() => {
     { key: 'autonomous', label: '自治区级部门填报率', shortName: '自治区', value: fillRateData.value.autonomous },
     { key: 'city', label: '盟市级部门填报率', shortName: '盟市', value: fillRateData.value.city },
     { key: 'county', label: '旗县区部门填报率', shortName: '旗县区', value: fillRateData.value.county },
-    { key: 'township', label: '镇街（苏木）填报率', shortName: '镇街', value: fillRateData.value.township },
-    { key: 'village', label: '村社（嘎查）填报率', shortName: '村社', value: fillRateData.value.village }
+    { key: 'township', label: '镇街（苏木）填报率', shortName: '镇街', value: fillRateData.value.township }
   ]
 
-  // 行政层级决定展示条数：自治区 5 条 / 盟市 4 条（去掉自治区级）/ 旗县区 3 条（再去掉盟市级）
+  // 行政层级决定展示条数：自治区 4 条 / 盟市 3 条（去掉自治区级）/ 旗县区 2 条（再去掉盟市级）；「村社（嘎查）填报率」按要求隐藏
   if (regionLevel.value <= 1) return allMetrics
   if (regionLevel.value === 2) return allMetrics.slice(1)
   return allMetrics.slice(2)
