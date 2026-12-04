@@ -192,7 +192,7 @@ export async function loadGlobalData(): Promise<void> {
   try {
     const results = await Promise.allSettled([
       dashboardApi.getReportStats('country', code),
-      dashboardApi.getAccessTrend(code),
+      dashboardApi.getAccessTrend(code, accessTimeType.value),
       dashboardApi.getAccessLoginNum(code),
       // 自治区报表 / 基层精简保留清单：同一接口按 isExtended 取两份
       dashboardApi.getFillCount(code, false),
@@ -232,16 +232,21 @@ export async function loadAccessList(type: 'region' | 'dept'): Promise<void> {
   }
 }
 
-/** 切换「地区/部门使用情况」的查询周期：只重拉已加载过的路，没点过 tab 的仍等点击 */
+/** 切换查询周期：趋势图按新周期重拉，地区/部门只重拉已加载过的路 */
 export async function setAccessTimeType(timeType: string): Promise<void> {
   accessTimeType.value = timeType
+  if (!apiConfig.useApi) return
   const types: Array<'region' | 'dept'> = []
   if (accessRegionList.value) types.push('region')
   if (accessDeptList.value) types.push('dept')
-  if (!types.length || !apiConfig.useApi) return
   accessTimeLoading.value = true
   try {
-    await Promise.all(types.map((type) => fetchAccessInto(type)))
+    const [trendResult] = await Promise.allSettled([
+      dashboardApi.getAccessTrend(regionCode.value, timeType),
+      ...types.map((type) => fetchAccessInto(type))
+    ])
+    // 后端按 timeType 只返回对应周期的数据，切换时必须重拉趋势，否则图表仍是旧周期数据
+    if (trendResult.status === 'fulfilled') accessTrend.value = trendResult.value
   } finally {
     accessTimeLoading.value = false
   }

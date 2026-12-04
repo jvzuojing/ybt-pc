@@ -60,9 +60,12 @@ export function getDataFillRate(regionCode?: string) {
   return post<DataFillRateVO>(apiConfig.paths.dataFillRate, { regionCode: regionCode ?? '' })
 }
 
-/** 2.7 系统使用情况 - 登录趋势 */
-export function getAccessTrend(regionCode?: string) {
-  return post<AccessTrendVO>(apiConfig.paths.accessTrend, { regionCode: regionCode ?? '' })
+/** 2.7 系统使用情况 - 登录趋势；timeType: 不传=仅昨日，week=近7天，month=近1月，quarter=近1季度，year=近1年 */
+export function getAccessTrend(regionCode?: string, timeType?: string) {
+  return post<AccessTrendVO>(apiConfig.paths.accessTrend, {
+    regionCode: regionCode ?? '',
+    ...(timeType ? { timeType } : {})
+  })
 }
 
 /** 2.8 系统使用情况 - 地区/部门使用情况；queryType: ''=全部，dept=按部门，region=按地市 */
